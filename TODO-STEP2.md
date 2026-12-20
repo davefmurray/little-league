@@ -1,4 +1,25 @@
-# TODO — STEP 2 (fresh list)
+# TODO — STEP 2 (archived / superseded)
+
+> **Archived / Superseded:** This checklist predates `gameplay32` through
+> `hardware32`. See [docs/32-team-status.md](docs/32-team-status.md),
+> [docs/HANDOFF.md](docs/HANDOFF.md), [docs/backlog.json](docs/backlog.json),
+> and [docs/hardware-sound.md](docs/hardware-sound.md) for current state.
+>
+> Resolution of the items below:
+> - Items 1–2: The 32-byte `$06E2` group-table premise was incorrect and
+>   retracted (`docs/gameplay32.md`); the stock 18-byte lineup is preserved and
+>   LIST OF TEAMS displays all 32 teams from the heap.
+> - Items 3–5, 8, 10–11: Completed across `gameplay32`–`hardware32`, Roster
+>   Lab, `tools/verify.sh`, and GitHub Actions CI.
+> - Item 7: Battery-backed SRAM is intentionally **not** declared in the ROM
+>   header (8 KiB volatile PRG-RAM); v1/v2 passwords are the supported
+>   persistence path.
+> - Items 6 & 9: Physical hardware, independent emulator (Mesen2/FCEUX), and
+>   audio validation remain open as `hardware-audio` in `docs/backlog.json`.
+
+---
+
+## Original Step 2 list (historical)
 
 ## P0 — gameplay completion
 

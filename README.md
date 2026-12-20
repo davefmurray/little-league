@@ -16,7 +16,7 @@ companion](docs/game-writeup.md)**.
   <a href="https://little-league-production.up.railway.app"><strong>Live editor</strong></a> ·
   <a href="docs/game-writeup.md"><strong>Read the write-up</strong></a> ·
   <a href="docs/roster-format.md"><strong>Roster format</strong></a> ·
-  <a href="TODO.md"><strong>Living TODO</strong></a> ·
+  <a href="docs/32-team-status.md"><strong>32-team status</strong></a> ·
   <a href="docs/rom-layout.md"><strong>ROM layout</strong></a>
 </p>
 
@@ -48,8 +48,8 @@ is in **[docs/game-writeup.md](docs/game-writeup.md)**.
 
 | | |
 |---|---|
-| **Browser editor** | Edit the 32-team Preview 8 rosters or the original 16 teams: player names, skill, stats, team ratings and team colors; export an edited ROM or JSON. No build step, no dependencies. |
-| **CLI roster tool** | `tools/roster.py` — `show`, `extract`, `apply`, `patch`; extract → apply is byte-identical on an untouched ROM. |
+| **Browser editor** | Edit the 32-team ROM (`hardware32.nes` NES 2.0 or Preview 8 `homerunart32.nes`) or the original 16 teams: player names, skill, stats, team ratings and independent team colors; export an edited ROM or JSON. No build step, no dependencies. |
+| **CLI roster & patch tools** | `tools/roster.py` (`show`, `extract`, `apply`, `patch` — byte-identical round trip) and `tools/make_bps.py` (zero-dependency BPS v1 patch creator/applier/verifier). |
 | **Data map** | Every roster, lineup, pitcher, name, flag and rating table, with CPU and file offsets. |
 | **ROM analysis** | `tools/rominfo.py` (banks, CRCs, vectors, strings) and `tools/trace.py` (6502 trace from RESET). |
 | **History** | A sourced, long-form write-up of the game, its Japanese origin and its technical structure. |
@@ -59,8 +59,13 @@ is in **[docs/game-writeup.md](docs/game-writeup.md)**.
 
 ## 32-team edition
 
-[Download the current ROM](https://github.com/davefmurray/little-league/releases/download/32-team-preview-8/little-league-32-team.nes)
-or open the [release and screenshots](https://github.com/davefmurray/little-league/releases/tag/32-team-preview-8).
+The latest historical pre-release is
+[32-team-preview-8](https://github.com/davefmurray/little-league/releases/tag/32-team-preview-8)
+([Preview 8 ROM](https://github.com/davefmurray/little-league/releases/download/32-team-preview-8/little-league-32-team.nes),
+`build/homerunart32.nes`, retained until retired at v1.0). Going forward,
+**v1.0 and future releases will distribute verified Beat Patch System (`.bps`)
+patches** built via `tools/make_bps.py` against the original US ROM rather than
+full `.nes` binaries; see [docs/rom-distribution.md](docs/rom-distribution.md).
 
 - **Random tournaments:** choose any of 32 teams. Your team plays first; the
   other teams are shuffled once. Passwords save the draw and progress.
@@ -82,34 +87,62 @@ or open the [release and screenshots](https://github.com/davefmurray/little-leag
   caches are covered by CPU tests and emulator tournament runs.
 
 <p align="center">
-  <img src="https://github.com/davefmurray/little-league/releases/download/32-team-preview-6/scoreboard.png" alt="New ballpark scoreboard" width="512">
+  <img src="https://github.com/davefmurray/little-league/releases/download/32-team-preview-6/scoreboard.png" alt="New ballpark scoreboard (Preview 6 artwork, carried through Preview 8)" width="512"><br>
+  <sub>Ballpark scoreboard (captured in <code>32-team-preview-6</code>, unchanged through Preview 8 / <code>hardware32</code>)</sub>
 </p>
 <p align="center">
-  <img src="https://github.com/davefmurray/little-league/releases/download/32-team-preview-6/mode-menu.png" alt="Sunny ballpark mode menu with original game characters" width="512">
+  <img src="https://github.com/davefmurray/little-league/releases/download/32-team-preview-6/mode-menu.png" alt="Sunny ballpark mode menu with original game characters (Preview 6 artwork, carried through Preview 8)" width="512"><br>
+  <sub>Ballpark mode menu (captured in <code>32-team-preview-6</code>, unchanged through Preview 8 / <code>hardware32</code>)</sub>
 </p>
 <p align="center">
-  <img src="docs/verification/frontend32/exhibition-2p/exhibition-1-second-pick.png" alt="Shared 32-team Exhibition picker" width="512">
+  <img src="docs/verification/frontend32/exhibition-2p/exhibition-1-second-pick.png" alt="Shared 32-team Exhibition picker" width="512"><br>
+  <sub>Shared 32-team Exhibition picker</sub>
 </p>
 
-The final build is `build/homerunart32.nes`. It passes the baseline six-game
-and random 31-match emulator gates. A played three-run homer and planted
-grand-slam and walk-off cases match the previous ROM in scoring, pitcher
-statistics, timing and digital audio. Shared ending graphics remain intact.
-Earlier stages separately cover all 32 Analysis cards, a resumed game after
-Analysis, WATCH and 2P completion, and 1P setup. Full 1P completion was tested
-on title32. SPEED soaks force CPU ownership; controller probes do not.
-See [HOME RUN evidence and limits](docs/homerunart32.md).
+The current release candidate build is `build/hardware32.nes` (NES 2.0 header
+declaring 8 KiB volatile PRG-RAM, MMC1 cold-boot PRG-RAM initialization, and
+NMI-guarded selector bank switching on top of pinned Preview 8
+`build/homerunart32.nes`, which is preserved alongside it). It passes the
+baseline six-game and random 31-match emulator gates. A played three-run homer
+and planted grand-slam and walk-off cases match the previous ROM in scoring,
+pitcher statistics, timing and digital audio. Shared ending graphics remain
+intact. Earlier stages separately cover all 32 Analysis cards, a resumed game
+after Analysis, WATCH and 2P completion, and 1P setup. Full 1P completion was
+tested on title32. SPEED soaks force CPU ownership; controller probes do not.
+See [HOME RUN evidence and limits](docs/homerunart32.md) and
+[docs/hardware-sound.md](docs/hardware-sound.md).
 
 Physical hardware and a second emulator implementation remain unvalidated.
 High-team uniforms reuse stock presets (Roster Lab can give every team its own
-colors in an exported copy), gameplay flags are omitted, and the
-small selector flags are simplified. The source pipeline still needs the
-existing `direct20-names.nes` bootstrap artifact.
+colors in an exported copy via fixed bank 15 `$F380-$F3DF`), gameplay flags are
+omitted, and the small selector flags are simplified.
+
+### Build prerequisites (from scratch)
+
+The full 32-team pipeline is reproducible from the original US ROM with no
+pre-existing bootstrap artifact:
+
+- **Original US ROM** (`Little League Baseball - Championship Series (USA).nes`,
+  MD5 `cd724fd557d323ce7fefe8a82ddf8337`, not distributed)
+- **Python 3** (plus `.venv` with `py65` for CPU tests)
+- **Node >= 22.18** and the pinned **`build/vendor/claude-pxl`** checkout
+  (automatically fetched/verified by `tools/fetch_pxl.py`)
+
+```sh
+.venv/bin/python tools/build_32team_full.py --from-usa
+python3 tools/check_build.py build/hardware32.nes
+./tools/verify.sh --with-soak
+python3 tools/make_bps.py create \
+  "Little League Baseball - Championship Series (USA).nes" \
+  build/hardware32.nes -o build/little-league-32-team.bps
+```
 
 See [status and build commands](docs/32-team-status.md),
+[handoff and invariants](docs/HANDOFF.md),
 [random draws and passwords](docs/draw32.md), [picker controls](docs/pick32.md),
 [title artwork](docs/title32.md), and [menu art/music](docs/menuart32.md).
-Download the ROM above, then open it in the hosted editor to edit your teams; see the
+Build locally (or apply a `.bps` patch once v1.0 ships), then open your ROM in
+the hosted editor to customize teams; see the
 [editor contract](docs/editor32.md).
 
 ---
@@ -134,8 +167,9 @@ pixel components (MIT) and the game's own menu and home-run screens. See the
 [workspace guide](docs/roster-workspace.md) and the
 [8-bit rebuild notes](docs/roster-8bitcn.md).
 
-- **ROMs** — the 32-team Preview 8 release and the original US ROM, plus copies
-  this editor exported. Other files are refused.
+- **ROMs** — the 32-team ROM (`hardware32.nes` NES 2.0 and Preview 8
+  `homerunart32.nes`) and the original US ROM, plus copies this editor exported.
+  Other files are refused.
 - **Players** — 6-character names, SKILL 1–5, batting and pitching (0–15
   each) and speed (0–15) for players 1–15 on every team.
 - **Teams** — four 1–4 Power Analysis ratings. On the 16-team ROM the team and
@@ -227,7 +261,7 @@ use it for layout, menus and crashes, not palette verification.
 | Player records | `0x10430` | 16 teams × 15 players × 16 bytes |
 | Pitcher records | team base + `$F0` | 3 × 8 bytes after a 24-byte header |
 | Lineups | `0x116DA` | 16 × 9 bytes (batting order / position nibbles) |
-| Team flags | `0x1176A` | 16 tile IDs |
+| Team flags | `0x1176A` | 16 byte offsets into 10 × 24-byte records at `0x1177A` |
 | Team ratings | `0xF234` | 16 × 4 bars, values 1–4 |
 | Team names | `0x5190` | 16 × (14 chars + `FF FF`) |
 | Scoreboard names | `0x5290`, `0x52A0` | two 8-entry pointer tables |
@@ -252,17 +286,26 @@ web/                  browser editor (no build step)
   index.html          layout
   8bit.css            8bitcn pixel components (MIT), ported to plain CSS
   styles.css          clubhouse theme and layout, responsive
-  rom.js              iNES parser + patcher (DOM-free, Node-testable)
+  rom.js              iNES / NES 2.0 parser + patcher (DOM-free, Node-testable)
   colors.js           NES swatch palette, color names, batter preview decoder
   app.js              state, rendering, import/export
   assets/             menu screenshot; game/ home-run scene and bundled batter
-  roster.json         preview data
+  roster.json         16-team preview data
+  roster32.json       32-team preview roster data
+  teams32.json        32-team metadata (codes, names, regions, ratings)
 tools/
+  build_32team_full.py  end-to-end 32-team ROM pipeline (--from-usa)
+  build_direct14.py   from-scratch early-stage bootstrap builder (from US ROM)
+  build_hardware32.py NES 2.0 + MMC1 PRG-RAM init + NMI-guard final stage
+  fetch_pxl.py        verifies Node >= 22.18 and pins build/vendor/claude-pxl
+  make_bps.py         zero-dependency BPS v1 patch creator/applier/verifier
+  check_build.py      validates ROM headers and SHA-256 against build-manifest.json
+  verify.sh           regression gate (unit/CPU/build/BPS/serve tests + --with-soak)
   roster.py           CLI extract/apply/patch (16-team colors as "uniform")
   expand_rom.py       PRG expansion with fixed-bank relocation
   build_16x20.py      first roster-expansion build (16 teams x 20 players)
   build_32x20.py      32-team bank-8 data + PRG-RAM cache
-  pack_team_table.py  packs codes/names/regions into bank 9
+  pack_team_table.py  early bank-9 team table packer (unused in final ROM)
   build_select_screen.py  bootable static 4x8 select screen
   extract_chr.py      every CHR tile -> per-bank PNGs, atlas, manifest
   extract_flags.py    per-team flag/label sprite blocks + sheet
@@ -282,8 +325,15 @@ tools/
   rominfo.py          cartridge report
   trace.py            6502 trace
   serve.py            local + Railway server
+build/                gitignored build outputs (never committed)
+  vendor/claude-pxl   pinned pixel-art toolchain (fetched via tools/fetch_pxl.py; Node >= 22.18)
 docs/
   game-writeup.md     the long-form history / technical companion
+  32-team-status.md   accepted 32-team pipeline status and stage links
+  HANDOFF.md          current release candidate, invariants, and build notes
+  hardware-sound.md   MMC1/bank map, NES 2.0 header, hardware/audio matrix
+  build-manifest.json pinned SHA-256 and header metadata for release ROMs
+  rom-distribution.md BPS patch distribution policy
   roster-format.md    data tables and field map
   prior-art-llbcs.md  external editor findings + verified corrections
   datacrystal-rom-map.md  authoritative ROM map, reconciled
@@ -297,6 +347,7 @@ docs/
   expanding-teams-and-rosters.md
                       dependency map and phased plan for 32 teams / 20 players
   editor.png          screenshot
+LICENSE               project license (MIT, code/tools/web/docs)
 Dockerfile            hosting image
 railway.json          Railway build/deploy config
 ```
@@ -349,16 +400,19 @@ railway up --service little-league
 | Area | State |
 |---|---|
 | Cartridge / mapper / bank analysis | done |
-| Roster, lineup, pitcher, flag, rating tables | done |
+| Roster, lineup, pitcher, flag, rating, and team-color (`$FAC0` / `$F380`) tables | done |
 | Team names + scoreboard names | done |
-| Player record fields | names, skill, pitcher slot confirmed; byte 9 semantics open |
+| Player record fields | names, skill, batting/pitching nibbles, speed nibble, and pitcher slot confirmed; byte 9 nibble vs whole-byte reading documented in `docs/roster-format.md` |
+| 32-team ROM pipeline & BPS patcher | done (`build/hardware32.nes` reproducible from US ROM via `tools/build_32team_full.py --from-usa`; verified BPS v1 patcher in `tools/make_bps.py`) |
 | CLI editor | done, byte-identical round trip |
-| Browser editor | done, tested at desktop and phone widths |
-| Hosted build | Railway config ready |
-| Actual custom roster | not started — that's the fun part |
+| Browser editor (Roster Lab) | done (US 16-team, Preview 8, and `hardware32.nes` NES 2.0 + independent 32-team colors), tested at desktop and phone widths |
+| Hosted build | live on Railway |
+| Hardware / independent emulator / audio validation | open (Mesen2, FCEUX, EverDrive/NES, and audio capture; see `docs/hardware-sound.md`) |
 
-Open problems worth solving next: control the pitcher record's unknown bytes,
-map the palette tables, and settle byte 9 with a controlled emulator test.
+Remaining open items: physical NES / flash-cart and independent emulator
+(Mesen2/FCEUX) + audio validation (`docs/hardware-sound.md`), mapping the
+remaining unknown pitcher-record bytes (3–4), and settling byte 9's nibble vs
+whole-byte reading with a controlled gameplay test.
 
 ---
 

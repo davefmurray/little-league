@@ -1,49 +1,41 @@
-# Little League hack — living TODO
+# Little League hack — archived planning TODO
 
-**Current accepted status:** [32-team status](docs/32-team-status.md).
-Power Analysis now uses the selected baseball-marker card; source, CPU,
-all-32-team controller checks and stock-six/full-31 gates pass.
-The older planning snapshot below is retained as history.
-**Target:** 32 teams × 20 players, 32-team tournament, emulator-first,
-MMC1 / 256 KiB PRG / 128 KiB CHR.
+> **Archived / Superseded:** The 32-team software backlog is complete (48 of 49
+> tasks done in [docs/backlog.json](docs/backlog.json); `hardware-audio` is the
+> sole remaining external blocked item). The current release candidate is
+> `build/hardware32.nes` (NES 2.0, reproducible from the US ROM via
+> `tools/build_32team_full.py --from-usa`).
+>
+> For authoritative current status, invariants, and open hardware/audio work,
+> see:
+> - [docs/32-team-status.md](docs/32-team-status.md)
+> - [docs/HANDOFF.md](docs/HANDOFF.md)
+> - [docs/hardware-sound.md](docs/hardware-sound.md)
+> - [docs/backlog.json](docs/backlog.json)
+> - GitHub Issues
 
-Update this file in the same commit as any change to status. Keep the "Now"
-section to five items or fewer.
-
----
-
-## Plan of record (adopted)
-
-**New 32-team bracket scene in bank 11; stock 16-team path untouched.**
-Full plan: `docs/PLAN-32-TEAM.md` (Fable 5.1, repo-verified).
-
-The `--state` bracket patch is now a **reference implementation**, not the
-shipped path. No more reset-vector hacks.
-
-M4 static bracket screen renders 32 codes in four columns (`docs/bracket-screen.png`); header/cursor/A-handoff still missing. M3 bank-11 logic is implemented and py65-tested (`tools/build_bank11.py`): init,
-31-match advance, champion slot 62, win counts sum 31. M2 handoff contract documented in `docs/bracket-handoff.md`: `$04EF/$04F0` are
-the two team ids; `$04EB/$04EC` alive; `$074B/$074C` results. M1 dispatcher is
-implemented and verified (`tools/build_dispatcher.py`). Next: M2 poke test and
-M3 logic port to bank 11.
-
-## Status snapshot
+## Current summary
 
 | Area | State |
 |---|---|
-| ROM base | 128 KiB → **256 KiB**, 16 PRG banks, fixed bank 15 |
-| Rosters | **32 × 20** in bank 8; teams 16–31 placeholder |
-| PRG-RAM cache | 16 active teams at `$6000`; table `$7F00` |
-| Data tables | bank 9: codes `$8000`, names `$8080`, regions `$8280` |
-| Team select | bank 10, **4 pages × 8**, cursor, edge paging, detail, A/OK, B/clear |
-| Selector integration | **wired** → bracket → launch → full game |
-| Tournament | 63-slot heap, five rounds, live match index; high-team field input still open |
-| Password | stock codec located/round-trips; 32-team model built, screen wiring open |
-| Flags | 32 flag tiles packed; selector CHR copy still blank |
-| CHR | 128 KiB full; 71 empty tiles in bank 0 |
-| Web editor | 16 × 15 hardcoded; **not 32 × 20 yet** |
-| Hosting | editor/docs only; ROM not served |
+| Release candidate | `build/hardware32.nes` (NES 2.0, 256 KiB PRG, 128 KiB CHR, 8 KiB volatile PRG-RAM, MMC1) |
+| Build reproducibility | From scratch from US ROM via `tools/build_32team_full.py --from-usa` + `tools/fetch_pxl.py` (Node `>= 22.18.0`) |
+| Distribution | Zero-dependency BPS patcher (`tools/make_bps.py`); see `docs/rom-distribution.md` |
+| Gameplay & tournament | All 32 teams playable (human/CPU/WATCH), full 31-match five-round bracket, random draws (`draw32`), v1 + v2 passwords |
+| Front-end art & music | Shared 8×4 flag picker, bracket tree, stock menu music, title, ballpark mode menu, scoreboard, Power Analysis, HOME RUN |
+| PRG Bank 9 | Unused (100% `$FF`, empty) |
+| Web editor (Roster Lab) | Live on Railway; supports US 16-team, Preview 8 (`homerunart32.nes`), and `hardware32.nes` NES 2.0 + independent 32-team colors (`$F380-$F3DF`) |
+| Remaining open work | Physical NES / flash-cart, independent emulator (Mesen2/FCEUX), and audio validation (`docs/hardware-sound.md`) |
 
 ---
+
+## Historical archive (superseded early-stage checklist)
+
+The sections below are preserved as historical context from the early
+`direct31` / P0–P4 investigation. Unchecked items below that belong to software
+features (high-team field play, 32-team v1/v2 passwords, full 31-match soak,
+bracket/menu art & CHR restore, 32×20 web editor, CI) have since shipped; only
+physical hardware/audio validation remains open.
 
 ## Now (P0)
 

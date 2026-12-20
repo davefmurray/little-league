@@ -4,11 +4,16 @@ Start with [32-team-status.md](32-team-status.md),
 [backlog.json](backlog.json) and [TODO-NEXT.md](../TODO-NEXT.md).
 The old launch investigation is preserved in git history.
 
-The accepted candidate is `build/homerunart32.nes`, SHA-256
-`a66add03e811bbeb127a7867d82c512984d251693b116c9bd2ffbd65a4c2993b`.
-The source pipeline reproduces it from the existing
-`build/direct20-names.nes` bootstrap artifact. The original-ROM-only
-bootstrap is not yet reproducible from committed scripts alone.
+The accepted release candidate is `build/hardware32.nes`, SHA-256
+`4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6` (CRC32
+`da79ba92`, NES 2.0 header `4e45531a101010080000070000000000`), built on top of
+pinned Preview 8 `build/homerunart32.nes`
+(`a66add03e811bbeb127a7867d82c512984d251693b116c9bd2ffbd65a4c2993b`).
+The entire pipeline is reproducible from scratch from the original US ROM via
+`tools/build_32team_full.py --from-usa` (which reconstructs
+`build/direct20-names.nes` using `tools/build_direct14.py` and the early-stage
+builders) and `tools/fetch_pxl.py` (which enforces Node `>= 22.18.0` and pins
+`build/vendor/claude-pxl`).
 
 ## Continue work
 
@@ -41,6 +46,28 @@ through stock home/away swaps, rather than assume the human is side 0.
 
 ## Invariants
 
+- **Hardware32 (`tools/build_hardware32.py`)**:
+  - Preserve the NES 2.0 header `4e45531a101010080000070000000000` (mapper 1,
+    16 PRG / 16 CHR, horizontal mirroring `flags6=0x10`, NES 2.0 `flags7=0x08`,
+    8 KiB volatile PRG-RAM `flags10=0x07`, no battery) so strict emulators and
+    flash carts do not misclassify 256K/128K MMC1 as SLROM without PRG-RAM.
+  - Fixed bank 15 `$FD00` (`JMP $FF56`) and `$FF56-$FF7F`: initialize MMC1 CHR0
+    (`$C11C` with `A=0`) and PRG bank 0 / PRG-RAM enable (`$C14E` with `A=0`,
+    bit 4 clear) *before* copying `$FD40-$FD7F` to `$7F00-$7F3F` at Reset, and
+    clear cold-boot 32-team control bytes (`$07EF`, `$07F0`, `$07FC`) and
+    `$2001`.
+  - Fixed bank 15 `$FF20-$FF55`: set `$2C = 1` and `$2D = 1` *before*
+    `STA $2000` and the 5-write MMC1 `$E000` switch to bank 10 (`JSR $C14E`),
+    eliminating the NMI-vs-MMC1 shift-register race. Keep dead stub bytes at
+    fixed bank 15 `$FF80-$FF8F` (`$FF`) and bank 5 `$98BC-$98BE` (`NOP`) clean.
+- **Fixed Bank 15 `$F379-$F3FF` reservation (Roster Lab independent team colors)**:
+  - Reserve Fixed Bank 15 `$F379-$F3FF` (file `0x3F389-0x3F40F`) exclusively
+    for Roster Lab's independent team colors upgrade: `$F380-$F3DF` (file
+    `0x3F390-0x3F3EF`, 32 × 3 bytes) is the independent colors table, and
+    `$F379-$F37F` / `$F3E0-$F3FF` are pinned `$FF` padding (nearest simulation
+    readers end at `$F378`). Future ROM build stages must not allocate or write
+    any byte in `$F379-$F3FF`, and must keep `$C6FE-$C712` and `$FFF4-$FFF5`
+    compatible with `web/rom.js` (see [editor32.md](editor32.md#team-colors)).
 - Random draw state is `$7760/$7761`; only new-series commit and valid
   password restore write it. Seed zero means legacy v1 order. Freeze the
   production v2 wire layout and shuffle together; unreleased experimental

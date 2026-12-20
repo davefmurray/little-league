@@ -4,7 +4,9 @@
 > miscomputed the base as `0x10F50`, and `0x10F70` is the uniform base. Team
 > colours are **16 three-byte records** at `$FAC0` (cap and trim, jersey, hair),
 > as llbcs.py had them; an earlier version of this note called them two 16-byte
-> tables. Flags start at `$976A`; `$975A` is lineup tail, not a flag table.
+> tables. In bank 4, `$975A–$9769` (file `0x1176A`) is the 16-byte team flag
+> offset table indexing 10 unique 24-byte flag records at `$976A–$9859` (file
+> `0x1177A`); lineups occupy `$96CA–$9759`.
 >
 > This page describes the original 16-team ROM. The 32-team Preview 8 layout
 > (15 players for teams 0–15, 20 stored and 15 loaded for teams 16–31, ratings
@@ -23,7 +25,8 @@ touches the roster, so these file offsets are stable for this revision.
 | Team ratings | `$B224` | 3 | `0xF234` | 16 × 4 |
 | Player records | `$8420` | 4 | `0x10430` | 16 × 15 × 16 |
 | Lineups | `$96CA` | 4 | `0x116DA` | 16 × 9 |
-| Team flags | `$975A` | 4 | `0x1176A` | 16 |
+| Team flags (offset table) | `$975A` | 4 | `0x1176A` | 16 |
+| Team flag records (10 unique) | `$976A` | 4 | `0x1177A` | 10 × 24 |
 | Team colors (cap, jersey, hair) | `$FAC0` | 7 | `0x1FAD0` | 16 × 3 |
 
 Team order everywhere: **JAPAN, ARIZONA, PENNSYLVANIA, CHINESE TAIPEI, KOREA,
@@ -159,8 +162,11 @@ Positions use scorekeeping numbering: 1 pitcher, 2 catcher, 3 first, 4 second,
 
 ## Team flags
 
-16 bytes at `$975A`, one per team, used for the flag on the team-select screen.
-`$48` is the USA flag; other values are tile IDs.
+16 bytes at `$975A–$9769` (bank 4, file `0x1176A`), one byte offset per team,
+indexing 10 unique 24-byte flag records (12 `(tile, attr)` pairs each, using
+CHR bank `$1B`) at `$976A–$9859` (file `0x1177A`). `$48` is the byte offset of
+the USA flag record shared by all seven US teams; the draw routine (`$CB63`)
+loads `LDY $975A,X` and reads `$976A,Y`.
 
 ```
 00 48 48 18 30 48 48 48 48 d8 78 90 a8 c0 48 48
