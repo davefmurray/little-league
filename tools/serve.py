@@ -37,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print(f"  {self.address_string()}  {fmt % args}")
 
-    def send_body(self, body, ctype, extra=None):
+    def send_body(self, body, ctype, extra=None, head_only=False):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -46,13 +46,14 @@ class Handler(BaseHTTPRequestHandler):
         for key, value in (extra or {}).items():
             self.send_header(key, value)
         self.end_headers()
-        self.wfile.write(body)
+        if not head_only:
+            self.wfile.write(body)
 
-    def do_GET(self):
+    def _serve(self, head_only=False):
         path = unquote(urlsplit(self.path).path)
 
         if path == "/healthz":
-            self.send_body(b"ok\n", "text/plain; charset=utf-8")
+            self.send_body(b"ok\n", "text/plain; charset=utf-8", head_only=head_only)
             return
 
         if path == "/rom":
@@ -66,6 +67,7 @@ class Handler(BaseHTTPRequestHandler):
                 body,
                 "application/octet-stream",
                 {"X-Rom-Name": os.path.basename(rom)},
+                head_only=head_only,
             )
             return
 
@@ -84,7 +86,13 @@ class Handler(BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
         with open(target, "rb") as handle:
             body = handle.read()
-        self.send_body(body, ctype)
+        self.send_body(body, ctype, head_only=head_only)
+
+    def do_GET(self):
+        self._serve(head_only=False)
+
+    def do_HEAD(self):
+        self._serve(head_only=True)
 
 
 def main():
