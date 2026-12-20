@@ -71,10 +71,17 @@ python3 tools/check_build.py build/direct31.nes
 .venv/bin/python -B tools/test_homerunart32.py build/analysisart32.nes --candidate build/homerunart32.nes --pxl build/vendor/claude-pxl
 .venv/bin/python -B tools/test_homerunart32_probe.py
 
+.venv/bin/python -B tools/build_hardware32.py build/homerunart32.nes -o build/hardware32.nes
+.venv/bin/python -B tools/test_hardware32.py build/homerunart32.nes --candidate build/hardware32.nes
+python3 tools/check_build.py build/homerunart32.nes
+python3 tools/check_build.py build/hardware32.nes
+.venv/bin/python -B tools/test_make_bps.py
+.venv/bin/python -B tools/test_serve.py
+
 if [ "${1:-}" = "--with-soak" ]; then
   timeout 300 python3 tools/soak_bracket.py \
     --rom build/direct31.nes --matches 6 --winner score --mode speed --session verify-stock
   timeout 300 python3 tools/soak_bracket.py \
-    --rom build/homerunart32.nes --team 31 --matches 31 --winner live-score --require-complete --mode speed \
+    --rom build/hardware32.nes --team 31 --matches 31 --winner live-score --require-complete --mode speed \
     --check-stack --session verify-gameplay
 fi

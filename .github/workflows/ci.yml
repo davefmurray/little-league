@@ -46,7 +46,11 @@ jobs:
           print("teams32.json OK:", len(teams), "teams")
           web = json.load(open("web/teams32.json"))["teams"]
           assert web == teams, "web/teams32.json is out of sync"
-          print("web/teams32.json matches data/teams32.json")
+          for pair in (("data/teams32.json", "web/teams32.json"),
+                       ("data/roster32.json", "web/roster32.json"),
+                       ("data/roster.json", "web/roster.json")):
+              assert open(pair[0], "rb").read() == open(pair[1], "rb").read(), f"{pair[0]} != {pair[1]}"
+          print("data/ and web/ JSON pairs match byte-for-byte")
           PY
 
       - name: Generate 32-team roster and validate
@@ -74,10 +78,18 @@ jobs:
       - name: Bracket 32 table
         run: python3 tools/test_bracket32.py
 
+      - name: Test assembler, soak lineup, hardware32 units, BPS patcher, and HTTP server
+        run: |
+          python3 tools/test_assembler.py
+          python3 tools/test_soak_lineup.py
+          python3 tools/test_hardware32.py
+          python3 tools/test_make_bps.py
+          python3 tools/test_serve.py
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Syntax-check the browser editor
         run: |
@@ -94,3 +106,6 @@ jobs:
 
       - name: Run the exported palette routine on the CPU model
         run: python3 tools/test_colors32.py
+
+      - name: Check web32 runtime test entrypoint
+        run: python3 tools/test_web32_runtime.py
