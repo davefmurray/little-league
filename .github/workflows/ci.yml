@@ -23,8 +23,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install py65
-        run: python -m pip install --quiet py65
+      - name: Install Python test dependencies
+        run: python -m pip install --quiet py65 pillow
 
       - name: Byte-compile tools
         run: |

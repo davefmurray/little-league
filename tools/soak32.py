@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Run a short 32-team soak and write a JSON report.
 
-    python3 tools/soak32.py --rom build/direct31.nes --matches 4 \
-        --mode watch -o build/soak32.json
+    python3 tools/soak32.py --matches 4 --mode watch -o build/soak32.json
+    python3 tools/soak32.py --rom build/direct31.nes --winner score \\
+        --no-require-complete --no-check-stack
 
 Wraps tools/soak_bracket.py (which drives the bracket, password, matchup,
 and field) and records the exit code, wall time, and output tail. With
@@ -18,10 +19,15 @@ import time
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--rom", default="build/direct31.nes")
+    ap.add_argument("--rom", default="build/hardware32.nes", help="ROM to load (default: %(default)s)")
     ap.add_argument("--matches", type=int, default=4)
     ap.add_argument("--mode", choices=("speed", "watch"), default="speed")
-    ap.add_argument("--winner", choices=("forced", "score"), default="score")
+    ap.add_argument("--winner", choices=("forced", "score", "live-score"), default="live-score",
+                    help="winner check (default: %(default)s)")
+    ap.add_argument("--require-complete", action=argparse.BooleanOptionalAction, default=True,
+                    help="require game over before bracket advancement (default: enabled)")
+    ap.add_argument("--check-stack", action=argparse.BooleanOptionalAction, default=True,
+                    help="require the same stack pointer at every match entry (default: enabled)")
     ap.add_argument("--state", default="")
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--password", action=argparse.BooleanOptionalAction, default=True)
@@ -31,6 +37,10 @@ def main():
     cmd = [sys.executable, "tools/soak_bracket.py", "--rom", args.rom,
            "--matches", str(args.matches), "--mode", args.mode,
            "--winner", args.winner]
+    if args.require_complete:
+        cmd.append("--require-complete")
+    if args.check_stack:
+        cmd.append("--check-stack")
     if args.state:
         cmd += ["--state", args.state]
     t0 = time.time()
@@ -56,6 +66,8 @@ def main():
         "matches": args.matches,
         "mode": args.mode,
         "winner": args.winner,
+        "require_complete": args.require_complete,
+        "check_stack": args.check_stack,
         "seconds": secs,
         "returncode": rc,
         "stdout_tail": out[-1500:],

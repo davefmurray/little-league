@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Run Preview 8's CPU readers on a ROM exported by the web editor.
+"""Run the 32-team CPU readers on Preview 8 and hardware32 web exports.
 
-    ROSTER_ROM32=build/homerunart32.nes .venv/bin/python -B tools/test_web32_runtime.py
+    ROSTER_ROM32=build/homerunart32.nes ROSTER_ROM32_V1=build/hardware32.nes \\
+        .venv/bin/python -B tools/test_web32_runtime.py
 
 tools/web32_export.mjs changes every editable field through web/rom.js: names,
 batting, pitching, speed and skill for all 480 active players, plus all 128
 live team ratings. This test checks that no other bit changed, then runs the
 existing py65 roster-cache and role checks on both cache sides of all 32 teams
-and executes both Power Analysis rating readers. It needs Node and py65, and
-it reports SKIPPED without the source ROM.
+and executes both Power Analysis rating readers. It also reopens the edited ROM
+through web_colors_export.mjs, gives each team distinct colors, and checks the
+same readers, $C6FE and its palette consumers on the combined export. It needs
+Node and py65, and reports SKIPPED without a source ROM.
 """
 import hashlib
 import os
@@ -19,6 +22,7 @@ import tempfile
 
 from py65.devices.mpu6502 import MPU
 
+from test_colors32 import check_consumers, check_direct, export as export_colors
 from test_cpu32 import Memory, call
 from test_roles32 import test_cache, test_menu
 
@@ -99,6 +103,26 @@ def check_ratings(rom):
     print("ratings: all 128 $AFE2 reads and all 32 $BD30 numeral calls see the live table")
 
 
+def check_colors(edited, combined):
+    """Upgrading the roster export must preserve every edit and the entire header."""
+    assert len(combined) == len(edited)
+    assert combined[:16] == edited[:16], "color upgrade changed the ROM header"
+    changed = [i for i, (a, b) in enumerate(zip(edited, combined)) if a != b]
+    routine = [off(15, addr) for addr in (0xC702, 0xC709, 0xC70F)]
+    expected = routine + list(range(off(15, 0xF380), off(15, 0xF3E0)))
+    assert changed == expected, f"color upgrade diff mismatch at {sorted(set(changed) ^ set(expected))[:8]}"
+
+    def table(team):
+        return 0xF380 + 3 * team
+
+    for team in range(32):
+        start = off(15, table(team))
+        assert combined[start:start + 3] == bytes((2 * team + 1, 2 * team, team + 32)), team
+    calls = check_direct(combined, table, 32, 32, 0xF3, "roster + colors", base=edited)
+    _, cases = check_consumers("roster + colors", combined, 32, table)
+    print(f"colors: {calls} $C6FE calls and {cases} palette consumer cases OK; header and roster preserved")
+
+
 def run_one(path):
     source = Path(path).read_bytes()
     assert hashlib.sha256(source).hexdigest() in SOURCE_SHA256, f"{path} is not an accepted 32-team ROM"
@@ -106,15 +130,18 @@ def run_one(path):
         output = Path(scratch) / "web-export.nes"
         subprocess.run(["node", str(TOOLS / "web32_export.mjs"), path, str(output)], check=True)
         edited = output.read_bytes()
+        combined = export_colors(output, Path(scratch) / "roster-colors.nes", "distinct")
     check_export(source, edited)
-    for label, rom in (("original", source), ("web export", edited)):
+    check_colors(edited, combined)
+    for label, rom in (("original", source), ("web export", edited), ("roster + colors", combined)):
         print(f"{label}:")
         test_cache(rom)
         test_menu(rom)
         check_ratings(rom)
-    check_high_cache(edited)
+        if rom is not source:
+            check_high_cache(rom)
     assert Path(path).read_bytes() == source, "the source ROM changed"
-    print(f"source ROM unchanged ({path}); the edited export was written only to a temporary directory")
+    print(f"source ROM unchanged ({path}); exports were written only to a temporary directory")
 
 
 def main():
