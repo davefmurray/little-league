@@ -1,8 +1,38 @@
 {
- "file": "direct31.nes",
+ "file": "hardware32.nes",
  "bytes": 393232,
  "prg_banks": 16,
  "chr_banks": 16,
  "mapper": 1,
- "sha256": "d043ecdfc46c4d50c509db30f757425759a556dec3258be462fa9b3d81091ec1"
+ "header": "4e45531a101010080000070000000000",
+ "sha256": "4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6",
+ "roms": {
+  "direct31.nes": {
+   "file": "direct31.nes",
+   "bytes": 393232,
+   "prg_banks": 16,
+   "chr_banks": 16,
+   "mapper": 1,
+   "header": "4e45531a101010000000000000000000",
+   "sha256": "d043ecdfc46c4d50c509db30f757425759a556dec3258be462fa9b3d81091ec1"
+  },
+  "homerunart32.nes": {
+   "file": "homerunart32.nes",
+   "bytes": 393232,
+   "prg_banks": 16,
+   "chr_banks": 16,
+   "mapper": 1,
+   "header": "4e45531a101010000000000000000000",
+   "sha256": "a66add03e811bbeb127a7867d82c512984d251693b116c9bd2ffbd65a4c2993b"
+  },
+  "hardware32.nes": {
+   "file": "hardware32.nes",
+   "bytes": 393232,
+   "prg_banks": 16,
+   "chr_banks": 16,
+   "mapper": 1,
+   "header": "4e45531a101010080000070000000000",
+   "sha256": "4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6"
+  }
+ }
 }
