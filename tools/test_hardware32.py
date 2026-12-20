@@ -66,7 +66,7 @@ class StrictMMC1Bus:
     def _load_bank(self, bank):
         bank &= 0x0F
         self.bank = bank
-        o = locate(bank, 0x8000)
+        o = HEADER_SIZE + bank * BANK_SIZE
         self.mem[0x8000:0xC000] = self.rom[o:o + BANK_SIZE]
 
     @property
@@ -143,7 +143,17 @@ def test_unit():
     assert len(ff20) == 40 and len(ff20) <= 0x36, len(ff20)
     assert len(ff56) == 38 and len(ff56) <= 0x2A, len(ff56)
     assert len(hw.owned_offsets()) == 16 + 32 + 54 + 42 + 16 + 3
-    print("unit: NES 2.0 header and assembled stubs OK")
+
+    # Physical bank 15 must map cleanly into $8000-$BFFF via StrictMMC1Bus.
+    dummy_rom = bytearray(HEADER_SIZE + 16 * BANK_SIZE)
+    bank15_off = HEADER_SIZE + 15 * BANK_SIZE
+    dummy_rom[bank15_off:bank15_off + 2] = b"\xDE\xAD"
+    bus = StrictMMC1Bus(bytes(dummy_rom), bank=0, ram_fill=0, wram_fill=0, prg_ram_disabled=False)
+    for bit in range(5):
+        bus[0xE000] = (0x0F >> bit) & 1
+    assert bus.bank == 15, bus.bank
+    assert bytes(bus.mem[0x8000:0x8002]) == b"\xDE\xAD"
+    print("unit: NES 2.0 header, assembled stubs, and MMC1 bank 15 mapping OK")
 
 
 def run_reset(rom, stop_pc, ram_fill, wram_fill):
@@ -243,22 +253,25 @@ def step_bridge_with_nmi(rom, start_bank, inject_after_steps):
         steps += 1
     else:
         raise AssertionError(f"bridge did not reach $8000 (inject={inject_after_steps}, pc=${cpu.pc:04X})")
-    return bus, cpu, saved_sp, saved_ret
+    return bus, cpu, saved_sp, saved_ret, steps, nmi_injected
 
 
 def test_bridge_nmi_race(base, cand):
-    # Negative control on homerunart32.nes: right after STA $2000 (step 7), $2D is still 0 so NMI enters $CF74 & switches bank.
-    bus_bad, _, _, _ = step_bridge_with_nmi(base, start_bank=5, inject_after_steps=7)
+    # Negative control on homerunart32.nes: right after STA $2000 (step 8, PC=$FF35), $2D is still 0 so NMI enters $CF74 & switches bank.
+    bus_bad, _, _, _, _, bad_injected = step_bridge_with_nmi(base, start_bank=5, inject_after_steps=8)
+    assert bad_injected, "expected negative-control NMI injection to fire"
     assert bus_bad.cf74_bank_switches, "expected homerunart32.nes to hit $CF74 bank switch during $FF20 NMI race"
 
-    # Measure total instructions in hardware32.nes $FF20 bridge.
-    bus_clean, _, _, _ = step_bridge_with_nmi(cand, start_bank=5, inject_after_steps=-1)
+    # Measure total instructions dynamically in hardware32.nes $FF20 bridge.
+    bus_clean, _, _, _, n_steps, injected = step_bridge_with_nmi(cand, start_bank=5, inject_after_steps=-1)
+    assert not injected and n_steps >= 25, (injected, n_steps)
     assert bus_clean.bank == 10 and bus_clean.mem[0x27] == 10
 
-    # Inject NMI at EVERY instruction boundary (0..18) from both bank 5 and bank 2.
+    # Inject NMI at EVERY instruction boundary from both bank 5 and bank 2.
     for start_bank in (5, 2):
-        for idx in range(20):
-            bus, cpu, saved_sp, saved_ret = step_bridge_with_nmi(cand, start_bank=start_bank, inject_after_steps=idx)
+        for idx in range(n_steps):
+            bus, cpu, saved_sp, saved_ret, _, nmi_injected = step_bridge_with_nmi(cand, start_bank=start_bank, inject_after_steps=idx)
+            assert nmi_injected, f"NMI was not injected for bank {start_bank} step {idx}"
             assert bus.bank == 10, (start_bank, idx, bus.bank)
             assert bus.mem[0x27] == 10, (start_bank, idx, bus.mem[0x27])
             assert bus.mem[0x07F7] == saved_sp
@@ -269,7 +282,8 @@ def test_bridge_nmi_race(base, cand):
             if idx >= 9:
                 assert not bus.cf74_bank_switches, f"bank switch in $CF74 at step {idx}"
                 assert bus.mem[0x2C] >= 1 and bus.mem[0x2D] >= 1
-    print("bridge: negative control reproduced; hardware32 $FF20 passed 40/40 instruction-boundary NMI injections")
+    total = 2 * n_steps
+    print(f"bridge: negative control reproduced; hardware32 $FF20 passed {total}/{total} instruction-boundary NMI injections")
 
 
 def test_diff_and_guards(base_path, cand_path, base, cand):

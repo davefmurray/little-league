@@ -45,30 +45,68 @@ def git_head(dest):
         return None
 
 
+def git_status_porcelain(dest):
+    try:
+        return subprocess.check_output(["git", "-C", str(dest), "status", "--porcelain"], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def verify_checkout(dest, commit):
+    if not (dest / ".git").exists():
+        return False, "missing git checkout"
+    head = git_head(dest)
+    if head != commit:
+        return False, f"expected {commit}, found {head or 'unknown'}"
+    porcelain = git_status_porcelain(dest)
+    if porcelain is None:
+        return False, "could not inspect git status"
+    if porcelain:
+        return False, "working tree is dirty"
+    if not (dest / "bin/pxl.js").is_file():
+        return False, "missing bin/pxl.js"
+    return True, "ok"
+
+
+def _has_origin_remote(dest):
+    res = subprocess.run(
+        ["git", "-C", str(dest), "remote", "get-url", "origin"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return res.returncode == 0
+
+
 def ensure_pxl(dest, check_only=False):
     repo, commit, node_min = load_pin()
     node_ver = check_node(node_min)
-    head = git_head(dest)
-    if head == commit:
+    ok, reason = verify_checkout(dest, commit)
+    if ok:
         print(f"claude-pxl OK: {dest} @ {commit[:12]} (node {node_ver})")
         return
     if check_only:
         raise RuntimeError(
-            f"claude-pxl mismatch at {dest}: expected {commit}, found {head or 'missing'}; "
+            f"claude-pxl verification failed at {dest}: {reason}; "
             "run tools/fetch_pxl.py"
         )
     if dest.exists() and any(dest.iterdir()):
         if not (dest / ".git").exists():
             raise RuntimeError(f"{dest} exists and is not a git repository")
-        subprocess.run(["git", "-C", str(dest), "fetch", "--depth", "1", "origin", commit], check=True)
+        porcelain = git_status_porcelain(dest)
+        if porcelain is None or porcelain:
+            raise RuntimeError(f"{dest} has uncommitted changes; clean or remove it first")
+        remote = "origin" if _has_origin_remote(dest) else repo
+        subprocess.run(["git", "-C", str(dest), "fetch", "--depth", "1", remote, commit], check=True)
         subprocess.run(["git", "-C", str(dest), "checkout", "--detach", commit], check=True)
     else:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "clone", "--no-checkout", repo, str(dest)], check=True)
+        dest.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "-C", str(dest), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(dest), "remote", "add", "origin", repo], check=True)
+        subprocess.run(["git", "-C", str(dest), "fetch", "--depth", "1", "origin", commit], check=True)
         subprocess.run(["git", "-C", str(dest), "checkout", "--detach", commit], check=True)
-    head = git_head(dest)
-    if head != commit:
-        raise RuntimeError(f"failed to pin {dest} to {commit} (got {head})")
+    ok, reason = verify_checkout(dest, commit)
+    if not ok:
+        raise RuntimeError(f"failed to pin {dest} to {commit}: {reason}")
     print(f"fetched claude-pxl: {dest} @ {commit[:12]} (node {node_ver})")
 
 

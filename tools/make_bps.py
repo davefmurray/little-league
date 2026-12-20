@@ -12,8 +12,10 @@ embedding verbatim source bytes, and enforces source, target, and patch CRC32s.
 """
 import argparse
 from collections import defaultdict
+import os
 from pathlib import Path
 import struct
+import tempfile
 import zlib
 
 MAGIC = b"BPS1"
@@ -43,10 +45,11 @@ def encode_vlq(value):
         value -= 1
 
 
-def decode_vlq(buf, pos):
+def decode_vlq(buf, pos, end=None):
     data = 0
     shift = 1
-    end = len(buf)
+    if end is None:
+        end = len(buf)
     while True:
         if pos >= end:
             raise ValueError("truncated BPS VLQ integer")
@@ -207,9 +210,9 @@ def parse_header_and_footer(patch):
     src_crc, tgt_crc = struct.unpack_from("<II", data, len(data) - 12)
     body_end = len(data) - 12
     pos = 4
-    src_size, pos = decode_vlq(data, pos)
-    tgt_size, pos = decode_vlq(data, pos)
-    meta_len, pos = decode_vlq(data, pos)
+    src_size, pos = decode_vlq(data, pos, body_end)
+    tgt_size, pos = decode_vlq(data, pos, body_end)
+    meta_len, pos = decode_vlq(data, pos, body_end)
     if pos + meta_len > body_end:
         raise ValueError("truncated BPS metadata")
     metadata = data[pos:pos + meta_len].decode("utf-8", errors="replace")
@@ -226,6 +229,27 @@ def parse_header_and_footer(patch):
     }
 
 
+def iter_actions(data, start, end):
+    pos = start
+    while pos < end:
+        cmd, pos = decode_vlq(data, pos, end)
+        action = cmd & 3
+        length = (cmd >> 2) + 1
+        if action == SOURCE_READ:
+            yield action, length, None
+        elif action == TARGET_READ:
+            if pos + length > end:
+                raise ValueError("BPS TargetRead reads past patch body")
+            yield action, length, data[pos:pos + length]
+            pos += length
+        else:  # SOURCE_COPY, TARGET_COPY
+            raw, pos = decode_vlq(data, pos, end)
+            delta = -(raw >> 1) if (raw & 1) else (raw >> 1)
+            yield action, length, delta
+    if pos != end:
+        raise ValueError("BPS action stream overran patch body")
+
+
 def apply_bps(source, patch):
     src = bytes(source)
     data = bytes(patch)
@@ -237,16 +261,11 @@ def apply_bps(source, patch):
         raise ValueError(f"source CRC32 mismatch: got {got_src_crc:08x}, expected {info['source_crc']:08x}")
 
     tgt = bytearray(info["target_size"])
-    pos = info["actions_start"]
-    end = info["actions_end"]
     out_pos = 0
     src_rel = 0
     tgt_rel = 0
 
-    while pos < end:
-        cmd, pos = decode_vlq(data, pos)
-        action = cmd & 3
-        length = (cmd >> 2) + 1
+    for action, length, payload in iter_actions(data, info["actions_start"], info["actions_end"]):
         if out_pos + length > len(tgt):
             raise ValueError("BPS action writes past target size")
         if action == SOURCE_READ:
@@ -255,24 +274,17 @@ def apply_bps(source, patch):
             tgt[out_pos:out_pos + length] = src[out_pos:out_pos + length]
             out_pos += length
         elif action == TARGET_READ:
-            if pos + length > end:
-                raise ValueError("BPS TargetRead reads past patch body")
-            tgt[out_pos:out_pos + length] = data[pos:pos + length]
-            pos += length
+            tgt[out_pos:out_pos + length] = payload
             out_pos += length
         elif action == SOURCE_COPY:
-            raw, pos = decode_vlq(data, pos)
-            delta = -(raw >> 1) if (raw & 1) else (raw >> 1)
-            src_rel += delta
+            src_rel += payload
             if src_rel < 0 or src_rel + length > len(src):
                 raise ValueError("BPS SourceCopy offset out of bounds")
             tgt[out_pos:out_pos + length] = src[src_rel:src_rel + length]
             src_rel += length
             out_pos += length
         else:  # TARGET_COPY
-            raw, pos = decode_vlq(data, pos)
-            delta = -(raw >> 1) if (raw & 1) else (raw >> 1)
-            tgt_rel += delta
+            tgt_rel += payload
             if tgt_rel < 0 or tgt_rel >= out_pos:
                 raise ValueError("BPS TargetCopy offset out of bounds")
             for _ in range(length):
@@ -291,20 +303,37 @@ def apply_bps(source, patch):
 def action_stats(patch):
     data = bytes(patch)
     info = parse_header_and_footer(data)
-    pos, end = info["actions_start"], info["actions_end"]
     counts = {SOURCE_READ: 0, TARGET_READ: 0, SOURCE_COPY: 0, TARGET_COPY: 0}
     bytes_out = {SOURCE_READ: 0, TARGET_READ: 0, SOURCE_COPY: 0, TARGET_COPY: 0}
-    while pos < end:
-        cmd, pos = decode_vlq(data, pos)
-        action = cmd & 3
-        length = (cmd >> 2) + 1
+    for action, length, _ in iter_actions(data, info["actions_start"], info["actions_end"]):
         counts[action] += 1
         bytes_out[action] += length
-        if action == TARGET_READ:
-            pos += length
-        elif action in (SOURCE_COPY, TARGET_COPY):
-            _, pos = decode_vlq(data, pos)
     return info, counts, bytes_out
+
+
+def _same_file(a, b):
+    if a.resolve() == b.resolve():
+        return True
+    try:
+        return a.exists() and b.exists() and os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def _write_atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def main():
@@ -333,11 +362,10 @@ def main():
     args = ap.parse_args()
     try:
         if args.cmd == "create":
-            if args.out.resolve() in (args.source.resolve(), args.target.resolve()):
+            if _same_file(args.out, args.source) or _same_file(args.out, args.target):
                 raise ValueError("patch output must not overwrite source or target")
             patch = create_bps(args.source.read_bytes(), args.target.read_bytes(), args.metadata)
-            args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_bytes(patch)
+            _write_atomic(args.out, patch)
             info, counts, bytes_out = action_stats(patch)
             print(
                 f"wrote {args.out}: {len(patch):,} bytes "
@@ -349,11 +377,10 @@ def main():
                 f"TargetRead={bytes_out[TARGET_READ]:,}B)"
             )
         elif args.cmd == "apply":
-            if args.out.resolve() in (args.source.resolve(), args.patch.resolve()):
+            if _same_file(args.out, args.source) or _same_file(args.out, args.patch):
                 raise ValueError("target output must not overwrite source or patch")
             out = apply_bps(args.source.read_bytes(), args.patch.read_bytes())
-            args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_bytes(out)
+            _write_atomic(args.out, out)
             print(f"wrote {args.out}: {len(out):,} bytes (CRC32 {crc32(out):08x})")
         elif args.cmd == "verify":
             got = apply_bps(args.source.read_bytes(), args.patch.read_bytes())

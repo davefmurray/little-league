@@ -286,7 +286,7 @@ function checkHeader(bytes) {
   if (mapper !== 1) fail(`This ROM uses mapper ${mapper}; Little League Baseball uses MMC1 (mapper 1).`);
 }
 
-const UNSUPPORTED = 'Roster Lab opens the original 16-team US ROM and the 32-team Preview 8 ROM. This file is neither.';
+const UNSUPPORTED = 'Roster Lab opens the original 16-team US ROM and the 32-team Preview 8 / v1.0 ROMs. This file is neither.';
 
 /** The one variant of `registry` whose pinned bits `bytes` matches, or a reason a person can act on. */
 async function admit(bytes, registry) {

@@ -17,8 +17,18 @@ import os
 
 def inspect_rom(path):
     rom = open(path, "rb").read()
-    if rom[:4] != b"NES\x1a":
+    if len(rom) < 16 or rom[:4] != b"NES\x1a":
         raise SystemExit("not an iNES/NES 2.0 file")
+    if rom[6] & 0x04:
+        raise SystemExit("ROMs with a trainer are not supported")
+    fmt_bits = rom[7] & 0x0C
+    if fmt_bits not in (0x00, 0x08):
+        raise SystemExit(f"unsupported header format bits: 0x{fmt_bits:02x}")
+    if rom[8] != 0 or rom[9] != 0 or rom[11:16] != b"\x00" * 5:
+        raise SystemExit(f"unsupported extended header bytes: {rom[8:16].hex()}")
+    want_byte10 = 0x07 if fmt_bits == 0x08 else 0x00
+    if rom[10] != want_byte10:
+        raise SystemExit(f"expected header byte 10 = 0x{want_byte10:02x}, got 0x{rom[10]:02x}")
     prg, chr_ = rom[4], rom[5]
     if prg != 16 or chr_ != 16:
         raise SystemExit(f"expected 16 PRG / 16 CHR banks, got {prg}/{chr_}")

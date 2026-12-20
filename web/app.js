@@ -36,6 +36,10 @@ const STATS = new Map([
 ]);
 const GRID_COLUMNS = 13;
 const OWN_COLORS = new Set(['preview8-independent-colors-v1', 'hardware32-independent-colors-v1']);
+const VARIANT_LABELS = new Map([
+  ['hardware32-legacy', { label: '32-team v1.0', chip: '32-team v1.0' }],
+  ['hardware32-independent-colors-v1', { label: '32-team v1.0', chip: '32-team v1.0' }],
+]);
 const VIEWS = new Map([
   [PREVIEW8, { label: 'Preview 8', chip: 'Preview 8', roster: './roster32.json', meta: './teams32.json', stem: 'preview8' }],
   [STOCK16, { label: '16-team US', chip: '16-team', roster: './roster.json', stem: 'us16' }],
@@ -73,7 +77,8 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const stem = (name) => name.replace(/\.(nes|json)$/i, '');
 const isDirty = () => state.session !== null && !sameTeams(state.teams, state.session.baseline);
 const isStale = (t) => t !== ticket;
-const label = (profile) => VIEWS.get(profile).label;
+const label = (profile, variant) => VARIANT_LABELS.get(variant)?.label ?? VIEWS.get(profile).label;
+const chipLabel = (profile, variant) => VARIANT_LABELS.get(variant)?.chip ?? VIEWS.get(profile).chip;
 const textField = (key) => state.session?.profile.text.find((f) => f.key === key && f.editable);
 
 /** Uppercase and keep only glyphs the game font has. */
@@ -179,9 +184,10 @@ async function openRomFile(file) {
     const baseline = deepFreeze(rom.teams);
     const loaded = { bytes, name: file.name, sha256: rom.sha256, exact: rom.exact, variant: rom.variant };
     startSession({ profile: rom.profile, baseline, rom: loaded }, baseline);
-    const kind = OWN_COLORS.has(rom.variant) ? `${label(rom.profile)} ROM where every team has its own colors` : `${label(rom.profile)} ROM`;
+    const romLabel = label(rom.profile, rom.variant);
+    const kind = OWN_COLORS.has(rom.variant) ? `${romLabel} ROM where every team has its own colors` : `${romLabel} ROM`;
     showBanner(rom.exact
-      ? `Opened ${file.name}, the original ${label(rom.profile)} ROM. Edits stay in this browser until you export.`
+      ? `Opened ${file.name}, the original ${romLabel} ROM. Edits stay in this browser until you export.`
       : `Opened ${file.name}, an edited copy of the ${kind}. ` +
         "It matches the original everywhere Roster Lab doesn't edit.",
     'ok', { autoHide: true });
@@ -204,7 +210,7 @@ async function importJsonFile(file) {
     const read = readRosterFile(doc);
     const current = state.session;
     if (current?.rom && read.profile !== current.profile) {
-      throw new Error(`It is a ${label(read.profile)} roster, but the open ROM is ${label(current.profile)}.`);
+      throw new Error(`It is a ${label(read.profile)} roster, but the open ROM is ${label(current.profile, current.rom.variant)}.`);
     }
     const session = current?.profile === read.profile
       ? current
@@ -296,7 +302,7 @@ function renderChrome() {
   const source = !rom ? 'ROSTER ONLY' : rom.exact ? 'ORIGINAL ROM' : 'EDITED ROM';
   const own = OWN_COLORS.has(rom?.variant) && 'own team colors';
   $('statusChip').textContent = session
-    ? [VIEWS.get(session.profile).chip, own, source, dirty && 'UNSAVED'].filter(Boolean).join(' · ')
+    ? [chipLabel(session.profile, rom?.variant), own, source, dirty && 'UNSAVED'].filter(Boolean).join(' · ')
     : '';
   $('exportRomBtn').hidden = !rom;
   $('exportRomBtn').disabled = !rom;

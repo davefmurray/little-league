@@ -45,10 +45,16 @@ const PREVIEW = {
   stock16: previewRoster(STOCK16, JSON.parse(read('roster.json')), null),
 };
 const P8 = fixture('preview8', PREVIEW.preview8).bytes;
+const HW32 = P8.slice();
+HW32[7] = 0x08;
+HW32[10] = 0x07;
 const US = fixture('stock16', PREVIEW.stock16).bytes;
 
 const variant = (id) => VARIANTS.find((v) => v.id === id);
 const SWAP = new Map([
+  [maskedDigest(HW32, writableMask('preview8-legacy')), variant('hardware32-legacy').maskedSha256],
+  [sha256(HW32), variant('hardware32-legacy').originalSha256],
+  [maskedDigest(upgradeImage(HW32), writableMask('preview8-independent-colors-v1')), variant('hardware32-independent-colors-v1').maskedSha256],
   [maskedDigest(P8, writableMask('preview8-legacy')), variant('preview8-legacy').maskedSha256],
   [sha256(P8), variant('preview8-legacy').originalSha256],
   [maskedDigest(upgradeImage(P8), writableMask('preview8-independent-colors-v1')), variant('preview8-independent-colors-v1').maskedSha256],
@@ -1380,4 +1386,24 @@ test('the page links the pinned release and ships no ROM', () => {
   assert.doesNotMatch(INDEX, /Repo ROM|repoBtn/);
   const { document } = createDom(INDEX);
   assert.deepEqual(['getRomLink', 'fileGetRom'].map((id) => document.getElementById(id).href), [RELEASE, RELEASE]);
+});
+
+test('a 32-team v1.0 NES 2.0 ROM displays v1.0 labels before and after the own-colors upgrade', async () => {
+  const page = await boot();
+  await page.openRom(romFile('hardware32.nes', HW32));
+  assert.equal(page.chip(), '32-team v1.0 · ORIGINAL ROM');
+  assert.match(page.banner(), /the original 32-team v1\.0 ROM/);
+
+  await page.selectTeam(19);
+  await page.pick('cap');
+  await page.key('ArrowRight');
+  await page.key('Enter');
+  const out = await page.exportRom();
+  assert.equal(out.bytes[7], 0x08);
+  assert.equal(out.bytes[10], 0x07);
+
+  const again = await boot();
+  await again.openRom(romFile('hardware32-own.nes', out.bytes));
+  assert.equal(again.chip(), '32-team v1.0 · own team colors · EDITED ROM');
+  assert.match(again.banner(), /an edited copy of the 32-team v1\.0 ROM where every team has its own colors/);
 });

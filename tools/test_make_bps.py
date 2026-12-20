@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Unit and real-ROM round-trip tests for tools/make_bps.py."""
+import os
 from pathlib import Path
+import struct
+import subprocess
 import sys
 import tempfile
 
@@ -97,9 +100,87 @@ def test_real_rom():
     )
 
 
+def _wrap_patch(src, tgt, actions):
+    body = bytearray()
+    body += bps.MAGIC
+    body += bps.encode_vlq(len(src))
+    body += bps.encode_vlq(len(tgt))
+    body += bps.encode_vlq(0)
+    body += actions
+    body += struct.pack("<II", bps.crc32(src), bps.crc32(tgt))
+    body += struct.pack("<I", bps.crc32(body))
+    return bytes(body)
+
+
+def test_footer_boundary_rejection():
+    src = b"ABCDEFGH"
+    tgt = b"ABCDEFGH"
+    cases = [
+        ("unterminated command VLQ", b"\x01\x01"),
+        ("unterminated SourceCopy delta VLQ", bps.encode_vlq((0 << 2) | bps.SOURCE_COPY) + b"\x00"),
+        ("TargetRead overrunning actions_end", bps.encode_vlq((15 << 2) | bps.TARGET_READ) + b"\xAA\xBB"),
+    ]
+    for label, actions in cases:
+        bad = _wrap_patch(src, tgt, actions)
+        for name, fn in (("apply_bps", lambda p: bps.apply_bps(src, p)), ("action_stats", bps.action_stats)):
+            try:
+                fn(bad)
+                raise AssertionError(f"{name} accepted {label}")
+            except ValueError:
+                pass
+    print("footer bounds: all 3 boundary-crossing cases rejected by apply_bps and action_stats")
+
+
+def test_cli_hardlink_and_atomic():
+    script = str(TOOLS / "make_bps.py")
+    src_bytes = bytes((i * 13 + 5) & 0xFF for i in range(256))
+    tgt_bytes = src_bytes[:128] + bytes((i * 31 + 9) & 0xFF for i in range(128))
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        src = d / "src.bin"
+        tgt = d / "tgt.bin"
+        patch = d / "out.bps"
+        rebuilt = d / "rebuilt.bin"
+        src.write_bytes(src_bytes)
+        tgt.write_bytes(tgt_bytes)
+
+        src_link = d / "src_link.bin"
+        tgt_link = d / "tgt_link.bin"
+        os.link(src, src_link)
+        os.link(tgt, tgt_link)
+
+        r1 = subprocess.run([sys.executable, script, "create", str(src), str(tgt), "-o", str(src_link)], capture_output=True, text=True)
+        assert r1.returncode != 0 and src.read_bytes() == src_bytes
+        r2 = subprocess.run([sys.executable, script, "create", str(src), str(tgt), "-o", str(tgt_link)], capture_output=True, text=True)
+        assert r2.returncode != 0 and tgt.read_bytes() == tgt_bytes
+
+        r3 = subprocess.run([sys.executable, script, "create", str(src), str(tgt), "-o", str(patch)], capture_output=True, text=True)
+        assert r3.returncode == 0, r3.stderr
+        patch_bytes = patch.read_bytes()
+        patch_link = d / "patch_link.bps"
+        os.link(patch, patch_link)
+
+        r4 = subprocess.run([sys.executable, script, "apply", str(src), str(patch), "-o", str(src_link)], capture_output=True, text=True)
+        assert r4.returncode != 0 and src.read_bytes() == src_bytes
+        r5 = subprocess.run([sys.executable, script, "apply", str(src), str(patch), "-o", str(patch_link)], capture_output=True, text=True)
+        assert r5.returncode != 0 and patch.read_bytes() == patch_bytes
+
+        r6 = subprocess.run([sys.executable, script, "apply", str(src), str(patch), "-o", str(rebuilt)], capture_output=True, text=True)
+        assert r6.returncode == 0 and rebuilt.read_bytes() == tgt_bytes, r6.stderr
+        r7 = subprocess.run([sys.executable, script, "verify", str(src), str(patch), str(rebuilt)], capture_output=True, text=True)
+        assert r7.returncode == 0, r7.stderr
+        r8 = subprocess.run([sys.executable, script, "inspect", str(patch)], capture_output=True, text=True)
+        assert r8.returncode == 0, r8.stderr
+        leftovers = list(d.glob("*.tmp"))
+        assert not leftovers, f"leftover temp files: {leftovers}"
+    print("CLI hard-link and atomic write: OK")
+
+
 def main():
     test_vlq()
     test_synthetic_actions()
+    test_footer_boundary_rejection()
+    test_cli_hardlink_and_atomic()
     test_real_rom()
     print("test_make_bps OK")
 
