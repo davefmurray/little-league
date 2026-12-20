@@ -23,7 +23,10 @@ from test_cpu32 import Memory, call
 from test_roles32 import test_cache, test_menu
 
 TOOLS = Path(__file__).resolve().parent
-SOURCE_SHA256 = "a66add03e811bbeb127a7867d82c512984d251693b116c9bd2ffbd65a4c2993b"
+SOURCE_SHA256 = {
+    "a66add03e811bbeb127a7867d82c512984d251693b116c9bd2ffbd65a4c2993b",
+    "4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6",
+}
 
 
 def off(bank, cpu):
@@ -96,13 +99,9 @@ def check_ratings(rom):
     print("ratings: all 128 $AFE2 reads and all 32 $BD30 numeral calls see the live table")
 
 
-def main():
-    path = os.environ.get("ROSTER_ROM32") or (sys.argv[1] if len(sys.argv) > 1 else None)
-    if not path:
-        print("SKIPPED: set ROSTER_ROM32 to the Preview 8 ROM (build/homerunart32.nes) to run this check")
-        return
+def run_one(path):
     source = Path(path).read_bytes()
-    assert hashlib.sha256(source).hexdigest() == SOURCE_SHA256, f"{path} is not the accepted Preview 8 ROM"
+    assert hashlib.sha256(source).hexdigest() in SOURCE_SHA256, f"{path} is not an accepted 32-team ROM"
     with tempfile.TemporaryDirectory() as scratch:
         output = Path(scratch) / "web-export.nes"
         subprocess.run(["node", str(TOOLS / "web32_export.mjs"), path, str(output)], check=True)
@@ -115,7 +114,23 @@ def main():
         check_ratings(rom)
     check_high_cache(edited)
     assert Path(path).read_bytes() == source, "the source ROM changed"
-    print("source ROM unchanged; the edited export was written only to a temporary directory")
+    print(f"source ROM unchanged ({path}); the edited export was written only to a temporary directory")
+
+
+def main():
+    paths = []
+    if len(sys.argv) > 1:
+        paths.append(sys.argv[1])
+    else:
+        for env in ("ROSTER_ROM32", "ROSTER_ROM32_V1"):
+            val = os.environ.get(env)
+            if val:
+                paths.append(val)
+    if not paths:
+        print("SKIPPED: set ROSTER_ROM32 (and/or ROSTER_ROM32_V1) to run this check")
+        return
+    for path in paths:
+        run_one(path)
 
 
 if __name__ == "__main__":

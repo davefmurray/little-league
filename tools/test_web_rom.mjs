@@ -31,6 +31,8 @@ const prg = (bank, cpu) => 16 + bank * 0x4000 + cpu - (bank === 15 ? 0xc000 : 0x
 
 /** The judge's digests (review §5): each variant's mask over the original file, or over its upgrade. */
 const JUDGE_DIGESTS = {
+  'hardware32-legacy': '1e93e8462255fc68fbfeca7225842a71fa410e2d6dac76875f7946e071bb77c4',
+  'hardware32-independent-colors-v1': '63edff4a9134a9a1fa86edb8207af09c9ba4888b3f5d5ded5a5b9a93b950dbc1',
   'preview8-legacy': '26c6558167b3b84d597141fb9e1f38556d2b6532456674f16b7cc644950d2586',
   'preview8-independent-colors-v1': '430000e74c40123c3b404b19858eed507154c3a9843e5963b5ca1ee405050ca7',
   'stock16-native-colors-v1': 'aa7a1e270e6300c6f0bc39be64d9180fe23cf9cb6ec70514d6d854209ccdb2d3',
@@ -38,6 +40,7 @@ const JUDGE_DIGESTS = {
 /** The 16-team digest before team colors became writable; the native-colors variant admits a superset. */
 const STOCK16_ROSTER_ONLY_DIGEST = '6f4fbd41e6a7235596aef7ce8c13877b1df96731a9a5e21ce4a04268ca176b2a';
 const REAL = {
+  hardware32: { env: 'ROSTER_ROM32_V1', sha: '4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6', profile: PREVIEW8, variant: 'hardware32-legacy' },
   preview8: { env: 'ROSTER_ROM32', sha: 'a66add03e811bbeb127a7867d82c512984d251693b116c9bd2ffbd65a4c2993b', profile: PREVIEW8, variant: 'preview8-legacy' },
   stock16: { env: 'ROSTER_ROM16', sha: '58e038f10748b5531779a0b1fab07d1f5e3b8d7b0ca8b5f2a05cee42dfb8481e', profile: STOCK16, variant: 'stock16-native-colors-v1' },
 };
@@ -277,8 +280,8 @@ for (const { name, get } of SUBJECTS) {
     const flip = (off, bits = 1) => (b) => { b[off] ^= bits; return b; };
     const notThisRom = /isn’t the .* ROM, or it has changes outside/;
     const layout = LAYOUTS[subject.kind];
-    await refuse(flip(7, 0x08), /NES 2.0/);
-    await refuse(flip(7, 0x04), /nonstandard headers/);
+    await refuse(flip(7, 0x08), notThisRom);
+    await refuse(flip(7, 0x04), /Nonstandard headers/);
     await refuse(flip(6, 0x04), /trainer/);
     await refuse(flip(6, 0x10), /mapper 0/);
     await refuse(flip(4, 0x01), /neither/);
@@ -907,12 +910,14 @@ test('the shipped profiles pin two layouts and nothing else', () => {
   assert.ok(PROFILES.every(Object.isFrozen));
   assert.ok(PROFILES.every((p) => !('maskedSha256' in p) && !('originalSha256' in p)), 'digests belong to ROM variants, not layouts');
   assert.deepEqual(VARIANTS.map((v) => [v.id, v.layout, v.maskedSha256]), [
+    ['hardware32-legacy', PREVIEW8, JUDGE_DIGESTS['hardware32-legacy']],
+    ['hardware32-independent-colors-v1', PREVIEW8, JUDGE_DIGESTS['hardware32-independent-colors-v1']],
     ['preview8-legacy', PREVIEW8, JUDGE_DIGESTS['preview8-legacy']],
     ['preview8-independent-colors-v1', PREVIEW8, JUDGE_DIGESTS['preview8-independent-colors-v1']],
     ['stock16-native-colors-v1', STOCK16, JUDGE_DIGESTS['stock16-native-colors-v1']],
   ]);
   assert.ok(Object.isFrozen(VARIANTS) && VARIANTS.every(Object.isFrozen));
-  assert.deepEqual(VARIANTS.map((v) => v.originalSha256), [REAL.preview8.sha, undefined, REAL.stock16.sha],
+  assert.deepEqual(VARIANTS.map((v) => v.originalSha256), [REAL.hardware32.sha, undefined, REAL.preview8.sha, undefined, REAL.stock16.sha],
     'only the original files are labeled original; an upgraded copy never is');
 });
 
@@ -942,4 +947,66 @@ test('real ROMs: digests recompute independently and previews equal the ROMs', {
   const meta = webJson('teams32.json').teams;
   assert.deepEqual(p8.teams.map((t) => [t.name, t.code, t.region]), meta.map((t) => [t.name, t.code, t.region]));
   assert.deepEqual([p8.teams[16].name, p8.teams[31].name], ['AUSTRALIA', 'CZECH REPUBLIC']);
+});
+
+test('NES 2.0 hardware32 variant admits, rejects header tampering, edits and upgrades colors cleanly', async () => {
+  const base = fixture('preview8').bytes.slice();
+  base[7] = 0x08;
+  base[10] = 0x07;
+  const legacyMask = writableMask('preview8-legacy');
+  const ownMask = writableMask('preview8-independent-colors-v1');
+  const registry = [
+    {
+      ...VARIANTS.find((v) => v.id === 'hardware32-legacy'),
+      originalSha256: sha256(base),
+      maskedSha256: maskedDigest(base, legacyMask),
+    },
+    {
+      ...VARIANTS.find((v) => v.id === 'hardware32-independent-colors-v1'),
+      maskedSha256: maskedDigest(upgradeImage(base), ownMask),
+    },
+  ];
+  const opened = await readRom(base, registry);
+  assert.equal(opened.variant, 'hardware32-legacy');
+  assert.equal(opened.exact, true);
+
+  // Header tampering refused
+  for (const [off, val, pat] of [
+    [7, 0x00, /isn’t the Preview 8 ROM/],
+    [10, 0x00, /isn’t the Preview 8 ROM/],
+    [7, 0x04, /Nonstandard headers/],
+  ]) {
+    const bad = base.slice();
+    bad[off] = val;
+    await assert.rejects(readRom(bad, registry), pat);
+  }
+
+  // Own-colors upgrade preserves NES 2.0 header and reopens as hardware32-independent-colors-v1
+  const edited = clone(opened.teams);
+  edited[19].uniform = { cap: 0x16, jersey: 0x30, hair: 0x38 };
+  const out = await writeRom(base, PREVIEW8, opened.teams, edited, registry);
+  assert.equal(out[7], 0x08);
+  assert.equal(out[10], 0x07);
+  const reopened = await readRom(out, registry);
+  assert.equal(reopened.variant, 'hardware32-independent-colors-v1');
+  assert.deepEqual(reopened.teams[19].uniform, { cap: 0x16, jersey: 0x30, hair: 0x38 });
+});
+
+test('real hardware32 NES 2.0 ROM: admission, tamper refusal, digest and color upgrade', { skip: realSubject('hardware32').skip }, async () => {
+  const hw = realSubject('hardware32');
+  assert.equal(hw.bytes[7], 0x08);
+  assert.equal(hw.bytes[10], 0x07);
+  assert.equal(maskedDigest(hw.bytes, writableMask('preview8-legacy')), JUDGE_DIGESTS['hardware32-legacy']);
+  const opened = await openRom(hw.bytes);
+  assert.equal(opened.variant, 'hardware32-legacy');
+  assert.equal(opened.exact, true);
+
+  const edited = clone(opened.teams);
+  edited[19].uniform = { cap: 0x16, jersey: 0x30, hair: 0x38 };
+  const upgraded = await writeRom(hw.bytes, PREVIEW8, opened.teams, edited);
+  assert.equal(upgraded[7], 0x08);
+  assert.equal(upgraded[10], 0x07);
+  const back = await openRom(upgraded);
+  assert.equal(back.variant, 'hardware32-independent-colors-v1');
+  assert.equal(maskedDigest(upgraded, writableMask('preview8-independent-colors-v1')), JUDGE_DIGESTS['hardware32-independent-colors-v1']);
 });

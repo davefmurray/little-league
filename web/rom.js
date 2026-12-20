@@ -112,6 +112,22 @@ const OWN_COLOR_TABLE = 0xf380;
  */
 export const VARIANTS = deepFreeze([
   {
+    id: 'hardware32-legacy',
+    layout: PREVIEW8,
+    uniform: (t) => fixed(16, COLOR_TABLE) + 3 * (t & 15),
+    writableColors: false,
+    upgrade: 'hardware32-independent-colors-v1',
+    originalSha256: '4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6',
+    maskedSha256: '1e93e8462255fc68fbfeca7225842a71fa410e2d6dac76875f7946e071bb77c4',
+  },
+  {
+    id: 'hardware32-independent-colors-v1',
+    layout: PREVIEW8,
+    uniform: (t) => fixed(16, OWN_COLOR_TABLE) + 3 * t,
+    writableColors: true,
+    maskedSha256: '63edff4a9134a9a1fa86edb8207af09c9ba4888b3f5d5ded5a5b9a93b950dbc1',
+  },
+  {
     id: 'preview8-legacy',
     layout: PREVIEW8,
     uniform: (t) => fixed(16, COLOR_TABLE) + 3 * (t & 15),
@@ -262,7 +278,9 @@ function checkHeader(bytes) {
   if (bytes.length < HEADER || bytes[0] !== 0x4e || bytes[1] !== 0x45 || bytes[2] !== 0x53 || bytes[3] !== 0x1a) {
     fail('This file isn’t an NES ROM.');
   }
-  if (bytes[7] & 0x0c) fail('NES 2.0 and nonstandard headers aren’t supported. Use the plain iNES file.');
+  if ((bytes[7] & 0x0c) !== 0 && (bytes[7] & 0x0c) !== 0x08) {
+    fail('Nonstandard headers aren’t supported. Use an iNES 1.0 or NES 2.0 file.');
+  }
   if (bytes[6] & 0x04) fail('ROMs with a trainer aren’t supported.');
   const mapper = (bytes[7] & 0xf0) | (bytes[6] >> 4);
   if (mapper !== 1) fail(`This ROM uses mapper ${mapper}; Little League Baseball uses MMC1 (mapper 1).`);

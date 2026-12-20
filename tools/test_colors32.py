@@ -417,13 +417,32 @@ def check_real(p8_path, stock_path):
     print("source ROMs unchanged; exports were written only to a temporary directory")
 
 
+def check_hardware32(hw_path):
+    hw = Path(hw_path).read_bytes()
+    assert hw[7] == 0x08 and hw[10] == 0x07, f"expected NES 2.0 8 KiB PRG-RAM header in {hw_path}"
+    with tempfile.TemporaryDirectory() as scratch:
+        seeded = export(hw_path, Path(scratch) / "hw-seeded.nes", "seeded")
+        distinct = export(hw_path, Path(scratch) / "hw-distinct.nes", "distinct")
+    assert seeded[:16] == hw[:16] and distinct[:16] == hw[:16], "NES 2.0 header changed on export"
+    for t in range(32):
+        assert fixed(distinct, 0xF380 + 3 * t, 3) == bytes([(2 * t + 1) & 63, (2 * t) & 63, (t + 32) & 63])
+    check_parity(hw, seeded)
+    immediates = check_bounds(hw, seeded)
+    direct_cases = check_direct(distinct, lambda t: 0xF380 + 3 * t, 32, 32, 0xF3, "hw-distinct", base=hw)
+    assert Path(hw_path).read_bytes() == hw
+    print(f"hardware32: OK ({direct_cases} direct calls, parity clean, {immediates} immediates safe, NES 2.0 preserved)")
+
+
 def main():
     check_synthetic()
     p8_path, stock_path = os.environ.get("ROSTER_ROM32"), os.environ.get("ROSTER_ROM16")
+    hw_path = os.environ.get("ROSTER_ROM32_V1")
     if not (p8_path and stock_path):
         print("SKIPPED real-ROM matrix: set ROSTER_ROM32 and ROSTER_ROM16 to the accepted ROMs")
-        return
-    check_real(p8_path, stock_path)
+    else:
+        check_real(p8_path, stock_path)
+    if hw_path:
+        check_hardware32(hw_path)
 
 
 if __name__ == "__main__":

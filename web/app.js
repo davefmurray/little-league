@@ -35,7 +35,7 @@ const STATS = new Map([
   }],
 ]);
 const GRID_COLUMNS = 13;
-const OWN_COLORS = 'preview8-independent-colors-v1';
+const OWN_COLORS = new Set(['preview8-independent-colors-v1', 'hardware32-independent-colors-v1']);
 const VIEWS = new Map([
   [PREVIEW8, { label: 'Preview 8', chip: 'Preview 8', roster: './roster32.json', meta: './teams32.json', stem: 'preview8' }],
   [STOCK16, { label: '16-team US', chip: '16-team', roster: './roster.json', stem: 'us16' }],
@@ -179,7 +179,7 @@ async function openRomFile(file) {
     const baseline = deepFreeze(rom.teams);
     const loaded = { bytes, name: file.name, sha256: rom.sha256, exact: rom.exact, variant: rom.variant };
     startSession({ profile: rom.profile, baseline, rom: loaded }, baseline);
-    const kind = rom.variant === OWN_COLORS ? `${label(rom.profile)} ROM where every team has its own colors` : `${label(rom.profile)} ROM`;
+    const kind = OWN_COLORS.has(rom.variant) ? `${label(rom.profile)} ROM where every team has its own colors` : `${label(rom.profile)} ROM`;
     showBanner(rom.exact
       ? `Opened ${file.name}, the original ${label(rom.profile)} ROM. Edits stay in this browser until you export.`
       : `Opened ${file.name}, an edited copy of the ${kind}. ` +
@@ -294,7 +294,7 @@ function renderChrome() {
   $('fileBtn').textContent = rom ? 'Change file' : 'Open ROM';
   $('fileGetRom').hidden = Boolean(rom);
   const source = !rom ? 'ROSTER ONLY' : rom.exact ? 'ORIGINAL ROM' : 'EDITED ROM';
-  const own = rom?.variant === OWN_COLORS && 'own team colors';
+  const own = OWN_COLORS.has(rom?.variant) && 'own team colors';
   $('statusChip').textContent = session
     ? [VIEWS.get(session.profile).chip, own, source, dirty && 'UNSAVED'].filter(Boolean).join(' · ')
     : '';
