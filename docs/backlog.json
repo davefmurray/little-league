@@ -198,7 +198,7 @@
         "pitch-06e2",
         "displaylist-256"
       ],
-      "next": "26-match gate green. Next is bridge-integrate.",
+      "next": "",
       "verify": "all 26 matches pass",
       "attempts": 2,
       "evidence": "pair36 26/26 matches OK (0x0F..0x25), including match 14 (1C v 1D) and match 25 (07 v 0C); zero-length $C790 row guard; stock verify --with-soak green.",
@@ -212,7 +212,7 @@
       "depends_on": [
         "soak-26"
       ],
-      "next": "Main build now produces gameplay32.nes from pinned direct31 with the existing real-team cache and repaired launch stack.",
+      "next": "",
       "verify": "Main build reproduces gameplay32 hash; 31 matches cover teams 16-31; stack FF at every entry",
       "attempts": 0,
       "evidence": "build_32team_full.py reproducibly builds gameplay32 deff2f62ab1dff112726846d12aed08b3d6e7fdbb39b7e5ae1d8fbca4b0a1b89; stock d043ecdf unchanged; full31 and all32-team lineup tests green",
@@ -236,7 +236,7 @@
       "priority": "P2",
       "status": "blocked",
       "depends_on": [],
-      "next": "Run independent Mesen2/FCEUX applications, NES/EverDrive/N8 and audio capture; verify password resume across power cycles. The ROM header does not declare battery-backed SRAM.",
+      "next": "Validate build/hardware32.nes (NES 2.0, 8 KiB volatile PRG-RAM, no battery declared) on independent Mesen2/FCEUX applications, NES/EverDrive/N8, and audio capture; verify v1/v2 password resume across power cycles.",
       "verify": "release checklist in docs/hardware-sound.md",
       "attempts": 1,
       "evidence": "",
@@ -299,7 +299,7 @@
       "priority": "P0",
       "status": "done",
       "depends_on": [],
-      "next": "Replace the 8-bit team-times-nine lookup with a bounded two-window copy preserving the stock 18-byte lineup",
+      "next": "",
       "verify": "py65 all 32 teams x both sides equals the 32 x 9 source table; full 31-match soak",
       "attempts": 0,
       "evidence": "All 32 teams x both sides against stock and varied nine-byte records, repeated copies and preserved score RAM; full31 soak green; docs/verification/gameplay32.txt",
@@ -311,7 +311,7 @@
       "priority": "P0",
       "status": "done",
       "depends_on": [],
-      "next": "At the fixed-bank FF90 launch boundary, discard stale caller frames before JMP CC09; X is FF there",
+      "next": "",
       "verify": "Stack pointer stays constant across matches; 31-match soak reaches champion without palette writes overwriting return addresses",
       "attempts": 0,
       "evidence": "31 real matches and all31 entry stack pointers FF; champion0B; CPU seven starting stacks x31 launches; docs/verification/gameplay32.txt",
@@ -371,7 +371,7 @@
       "priority": "P0",
       "status": "done",
       "depends_on": [],
-      "next": "Reproduce wrong branch label from two-byte indirect instructions, fix assembler sizing, verify unchanged baseline pipeline",
+      "next": "",
       "verify": "Execute branch loop across indirect/indexed instructions; complete build keeps d043 baseline and deff gameplay hashes",
       "attempts": 1,
       "evidence": "Old sizing fails executable loop; new sizing passes; full baseline/gameplay pipeline hashes unchanged. docs/verification/assembler.txt and gameplay32-pipeline.txt",
@@ -383,7 +383,7 @@
       "priority": "P0",
       "status": "done",
       "depends_on": [],
-      "next": "Swap player0/player3 field positions in high-team lineup data; preserve batting order and all roster records",
+      "next": "",
       "verify": "Execute cache load, AB22, AD42 and ABB8 for all32 teams and both sides; high starters use P1 records; full31 gate",
       "attempts": 1,
       "evidence": "AD42/ABB8 actual starter tests all32 x both sides; cache-only control failsplayer3, finalhighstartersplayer0/P1; stock6/full31 green in docs/verification/cpu32-soak.txt",
@@ -395,7 +395,7 @@
       "priority": "P0",
       "status": "done",
       "depends_on": [],
-      "next": "Human selector integrated. Display-name readers and password/list integration continue separately; WATCH31 is in progress.",
+      "next": "",
       "verify": "Select each high team through the UI; real controller input reaches that team; CPU teams retain AI; preserve original low-team mode",
       "attempts": 1,
       "evidence": "control32 a1caf9a2: all32 actual controller selections/heldA transitions/masks/matchup0080; human team31 order and field input probe; CPU31744 ownership5888 parity7936 routing; source pipeline stock6/full31 speed champion07 stackFF; independent review approves. docs/verification/control32-{cpu,ui,pipeline,gate,soak}.txt.",
@@ -407,7 +407,7 @@
       "priority": "P0",
       "status": "done",
       "depends_on": [],
-      "next": "Normalize bit7 for the three declared specialists in the runtime cache while retaining stored roster records and other flag bits",
+      "next": "",
       "verify": "Fresh starters and all high-team relievers enter fatigue checks without immediate relief; forced-exhaustion cases still queue; full31 gate",
       "attempts": 1,
       "evidence": "Fresh starters and high P1/P2/P3 enter fatigue checks and stay in; disabled-normalization control fails; exhausted/used cases pass; independent fullAB76 probe64cases; docs/verification/cpu32-cpu.txt",
@@ -421,7 +421,7 @@
       "depends_on": [
         "high-team-human-control"
       ],
-      "next": "COM toggle through controller input handles human ownership; screen-aware launch avoids stale A presses.",
+      "next": "",
       "verify": "Controller-only watch run reaches at least16 matches and explains the initial stall",
       "attempts": 1,
       "evidence": "docs/verification/control32-watch.txt: controller-only 31/31, champion 1E, game-over 1 and stack FF; previous stall waited for human-team input",
@@ -433,7 +433,7 @@
       "priority": "P0",
       "status": "done",
       "depends_on": [],
-      "next": "Audit generated random flag bits: 39 nonpitchers have bit7, and bits3-6 drive pinch hitting/running; choose intentional role metadata or safe defaults without changing pinned intermediates",
+      "next": "",
       "verify": "Actual bank1 fielder state and bank5 pinch-hit/run paths use deliberate flags; low-team behavior unchanged",
       "attempts": 1,
       "evidence": "Runtime cache bit7 follows declared pitcher selectors; CPU cache/menu/fresh-pitcher/substitution checks and stock6/full31 pass. Independent review approves ddb83443. Human menus have CPU-only coverage; older bracket completion defects tracked separately.",
@@ -447,7 +447,7 @@
       "depends_on": [
         "high-roster-role-flags"
       ],
-      "next": "Result repair accepted. Seed-once, human selection and completed-bracket view are separate units.",
+      "next": "",
       "verify": "Old ROM fails WATCH half-inning and swapped-side controls; CPU game-over and result cases, real WATCH full game, stock6 and full31 gates",
       "attempts": 1,
       "evidence": "Final results32 9a3a5d4f: CPU1152 stock continuations/9920 winner cases, final source pipeline, stock6/full31 with live identities/game-over/stackFF, controller-only WATCH3-5 winner0F, independent ROM and driver reviews approve. Logs docs/verification/results32-{cpu,pipeline,gate,soak,watch-gate,input-negative}.txt. Full gate exit0.",
@@ -459,7 +459,7 @@
       "priority": "P1",
       "status": "done",
       "depends_on": [],
-      "next": "Accepted canonical full names and high-team HUD codes; visual-table repairs are separate.",
+      "next": "",
       "verify": "CPU all32 name readers; screenshots high16/31 names at matchup/order/field; source gate and final31 soak",
       "attempts": 1,
       "evidence": "teamnames32 5998632d; corrected CPU suite, source pipeline, stock6/full31 SPEED, all16 human HUD probes, low-team nametable parity and password-restored high/high labels pass; independent review approves. See docs/teamnames32.md.",
@@ -473,7 +473,7 @@
       "depends_on": [
         "high-team-display-names"
       ],
-      "next": "Design a guarded visual-table stage after teamnames32; preserve original low-team and stock-series behavior.",
+      "next": "",
       "verify": "All31 match indices choose correct labels; stock16 mode retains exact output; password-restored final renders FINALS",
       "attempts": 1,
       "evidence": "cf4f1126: all31 indices/all32 teams/both sides CPU-tested, actual keyboard restores show all five labels with full 14-column glyph checks, stock counter preserved; source pipeline, stock6/full31 and review pass.",
@@ -487,7 +487,7 @@
       "depends_on": [
         "high-team-display-names"
       ],
-      "next": "Design a guarded visual-table stage after teamnames32; preserve original low-team and stock-series behavior.",
+      "next": "",
       "verify": "No high-team flag-table overread; low flags unchanged; high flags omitted until real artwork exists",
       "attempts": 1,
       "evidence": "cf4f1126: high flags hidden with bounded 36/48-byte OAM footprints; exact low parity; CPU consumers, controller high/low and high/high probes, stock6/full31 gate and independent review pass. See docs/visualtables32.md.",
@@ -501,7 +501,7 @@
       "depends_on": [
         "high-team-display-names"
       ],
-      "next": "Design a guarded visual-table stage after teamnames32; preserve original low-team and stock-series behavior.",
+      "next": "",
       "verify": "All32 team palette reads stay within owned data; low palettes unchanged; high palettes use documented stock presets",
       "attempts": 1,
       "evidence": "cf4f1126: 1280 pointer cases and 1152 actual palette consumer cases cover all eight calls; high16+i uses stocki, low final state exact; field probe, stock6/full31 and independent review pass.",

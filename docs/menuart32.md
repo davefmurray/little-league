@@ -39,21 +39,26 @@ palettes and the tile budget. The art uses 221 of 256 tiles, including
 37 stock font glyphs copied from the input ROM at build time. Those
 glyph patterns are not stored in the asset JSON.
 
-The regular pipeline uses committed assets and does not need Node or pxl:
+While the standalone `build_menuart32.py` stage uses committed menu assets, the
+regular full pipeline (`tools/build_32team_full.py`) invokes
+`tools/fetch_pxl.py` (requiring Node `>= 22.18.0` and pinning
+`build/vendor/claude-pxl`) for the later ballpark art stages (`stockart32`,
+`analysisart32`, `homerunart32`):
 
 ```sh
-.venv/bin/python tools/build_32team_full.py
+.venv/bin/python tools/build_32team_full.py --from-usa
 .venv/bin/python tools/test_menuart32.py build/visualtables32.nes \
   --candidate build/menuart32.nes
 ./tools/verify.sh --with-soak
 ```
 
-The existing `direct20-names.nes` bootstrap is still required by the
-full pipeline. To regenerate artwork:
+`tools/build_32team_full.py --from-usa` reconstructs `build/direct20-names.nes`
+from scratch from the original US ROM via `tools/build_direct14.py` when
+needed, and `tools/fetch_pxl.py` clones/pins `build/vendor/claude-pxl`. To
+regenerate `menu32` artwork manually:
 
 ```sh
-git clone https://github.com/augusto-scarvalho/claude-pxl build/vendor/claude-pxl
-git -C build/vendor/claude-pxl checkout 3bc816cb15a14592e0dc062ee98013637d399457
+.venv/bin/python tools/fetch_pxl.py
 .venv/bin/python tools/menu32_convert.py --rom build/visualtables32.nes \
   --pxl build/vendor/claude-pxl
 .venv/bin/python tools/menu32_convert.py --rom build/visualtables32.nes --check

@@ -5,14 +5,23 @@ hardware, in emulators, and for the audio path.
 
 ## Cartridge / mapper
 
-- Mapper: **MMC1** (iNES mapper 1).
-- PRG: 16 x 16 KiB banks (256 KiB image), fixed bank 15 at `$C000`.
-- CHR: 128 KiB.
-- Mirroring: the header declares horizontal; MMC1 controls mirroring at runtime.
-- Battery: **not declared** in either the original or candidate iNES header.
-  Cart RAM is used during play; power-cycle persistence is not promised.
-- The build manifest pins the exact binary:
-  `docs/build-manifest.json` + `python3 tools/check_build.py build/direct31.nes`.
+- Mapper: **MMC1** (mapper 1).
+- Header: **NES 2.0** (`4e45531a101010080000070000000000`) on `build/hardware32.nes`:
+  - PRG: 16 x 16 KiB banks (256 KiB image), fixed bank 15 at `$C000`.
+  - CHR: 16 x 8 KiB banks (128 KiB).
+  - Mirroring: horizontal declared in header (`flags6=0x10`); MMC1 controls
+    mirroring at runtime.
+  - PRG-RAM: **8 KiB volatile PRG-RAM** (`flags7=0x08`, `flags10=0x07`),
+    **battery not declared** in either the original or release header. Cart RAM
+    is used during play; power-cycle persistence is not promised (passwords are
+    the supported persistence path).
+- Current release candidate binary (pinned in `docs/build-manifest.json`):
+  - File: `build/hardware32.nes` (393,232 bytes)
+  - SHA-256: `4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6`
+  - CRC32: `da79ba92`
+  - Verify with `python3 tools/check_build.py build/hardware32.nes` (the manifest
+    also pins `build/homerunart32.nes` and the `build/direct31.nes` regression
+    baseline).
 
 Relevant bank ownership in the current source pipeline:
 
@@ -20,14 +29,16 @@ Relevant bank ownership in the current source pipeline:
 | --- | --- |
 | 0, 1, 3, 5 | Live gameplay/menu code and repaired batting-bias copies |
 | 1 | Stock password entry, name tables, CONTINUE helper |
-| 4 | Gameplay, stock rosters, lineup loader and rating bonuses |
+| 4 | Gameplay, stock rosters, lineup loader, rating bonuses and scoreboard art |
 | 5 | Series setup, stock password encoder and CPU pitching |
 | 7 | Stale copy of the old fixed bank; not the live bracket |
 | 8 | Stored 20-player roster blocks |
-| 10 | Four-page team selector |
-| 11 | 32-team bracket, restore and list view |
-| 12 | 22-symbol v1 password codec |
-| 15 | Fixed dispatch, NMI, cache adapter and bank-switch stubs |
+| 9 | Unused (100% `$FF`, 16,384 empty bytes) |
+| 10 | Shared 8x4 team selector (Championship, Exhibition, Power Analysis) |
+| 11 | 32-team bracket, random-draw shuffle, restore and list view |
+| 12 | 22-symbol v1 password codec and `draw32` v2 random-draw passwords (`$8200-$8286`) |
+| 13 | Ballpark mode menu (`$9000-$9FFF`) and Power Analysis art (`$A000-$A4FF`, `$BD20-$BD2F`) |
+| 15 | Fixed dispatch, NMI, MMC1 reset/PRG-RAM init (`$FD00`/`$FF56`), NMI-guarded selector bridge (`$FF20`), cache adapter, bank-switch stubs, and reserved `$F379-$F3FF` independent team colors space |
 
 ## Emulator execution (romdev)
 
