@@ -1,0 +1,15 @@
+=== hardware32.nes combined web export check ===
+source build/hardware32.nes SHA256: 4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6
+roster-edited /tmp/hw32-roster-edited.nes SHA256: 473e454e7f60b9302e78cb1263987a2689ff6649dc631118979d837a2aa7f444
+combined /tmp/hw32-webexport.nes SHA256: 34b1b37716d0effa272d81102b9b58dc4fb5fa2c84874cfc28f28d2df1abbf5b
+NES 2.0 header: 4e45531a101010080000070000000000
+ROM SHA256 34b1b37716d0effa272d81102b9b58dc4fb5fa2c84874cfc28f28d2df1abbf5b
+mode=speed matches=1 winner=live-score require_complete=True check_stack=True team=19
+loaded /tmp/hw32-webexport.nes, selected team 13
+match 00: stack $FF OK
+match 00: 13 v 0D -> $7720=0D (live 0D/13, score 14-4, game-over 1) OK  index=01
+slots: 13 0d 0c 05 1e 09 0e 01 12 08 14 1c 17 11 04 0a 1a 0f 07 00 1b 16 02 1f 1d 18 15 03 19 06 10 0b 0d ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff
+saved state soak-final and /tmp/soak-final.png
+field entry OK: scene=$03, team19 slot0 $7800= 45 31 39 50 30 30 80 ff 80 69 6e 03 08 00 00 00 ascii= E19P00
+PPU palette buffer ($03F0..$040F): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 01 01 ff 00 41 41 01 41 10 10 55 a2 e5 08 11 14
+source build/hardware32.nes SHA256 after: 4288cc1cf9d1cb8f93237ace98ff3d333a40ab8faa10725d9c01f8413677b9a6
